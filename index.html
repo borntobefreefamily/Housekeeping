@@ -6108,7 +6108,34 @@ async function ensureSetup(){
   }
 }
 
-init().then(()=>ensureSetup());
+// ═══════════════ NOODREM ═══════════════
+// Telt hoe vaak de app op dit apparaat start. Blijft hij zichzelf herstarten,
+// dan stopt hij hier, vóór er ook maar één verzoek naar Supabase gaat.
+const BRAKE_KEY='hp_starts',BRAKE_MIN=5,BRAKE_HOUR=30;
+function tooManyStarts(){
+  try{
+    const now=Date.now();
+    const starts=JSON.parse(localStorage.getItem(BRAKE_KEY)||'[]').filter(t=>t<=now&&now-t<3600000);
+    starts.push(now);
+    localStorage.setItem(BRAKE_KEY,JSON.stringify(starts.slice(-60)));
+    return starts.filter(t=>now-t<60000).length>BRAKE_MIN||starts.length>BRAKE_HOUR;
+  }catch(e){return false;}
+}
+function boot(){return init().then(()=>ensureSetup());}
+function showBrake(){
+  const el=document.getElementById('loading');
+  const orig=el.innerHTML;
+  el.innerHTML='<div style="max-width:300px;text-align:center;color:var(--cream);font-size:15px;line-height:1.6;padding:1rem">'
+    +'<div style="font-size:34px">⏸️</div>'
+    +'<p style="margin:.6rem 0">De app startte te vaak achter elkaar en is gepauzeerd.</p>'
+    +'<p style="margin:.6rem 0;opacity:.7">A aplicação reiniciou demasiadas vezes e está em pausa.</p>'
+    +'<button id="brake-btn" style="margin-top:.8rem;background:var(--caramel);color:#fff;border:none;border-radius:100px;padding:12px 28px;font-size:15px;font-weight:600;cursor:pointer">Openen / Abrir</button></div>';
+  document.getElementById('brake-btn').onclick=()=>{
+    try{localStorage.removeItem(BRAKE_KEY);}catch(e){}
+    el.innerHTML=orig;boot();
+  };
+}
+if(tooManyStarts())showBrake();else boot();
 </script>
 </body>
 </html>
